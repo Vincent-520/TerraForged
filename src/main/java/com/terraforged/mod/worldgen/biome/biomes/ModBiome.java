@@ -58,7 +58,7 @@ public record ModBiome(ResourceKey<Biome> key, Supplier<Biome> factory) {
         var builder = new Biome.BiomeBuilder();
         builder.downfall(CommonAPI.get().getDownfall(biome));
         builder.temperature(biome.getBaseTemperature());
-        builder.mobSpawnSettings(biome.getMobSettings());
+        builder.mobSpawnSettings(net.minecraft.world.level.biome.MobSpawnSettings.EMPTY);
         builder.hasPrecipitation(biome.hasPrecipitation());
         builder.specialEffects(biome.getSpecialEffects());
         builder.putAttributes(biome.getAttributes());
@@ -72,7 +72,7 @@ public record ModBiome(ResourceKey<Biome> key, Supplier<Biome> factory) {
         var builder = new Biome.BiomeBuilder();
         builder.downfall(CommonAPI.get().getDownfall(biome));
         builder.temperature(biome.getBaseTemperature());
-        builder.mobSpawnSettings(biome.getMobSettings());
+        builder.mobSpawnSettings(net.minecraft.world.level.biome.MobSpawnSettings.EMPTY);
         builder.hasPrecipitation(biome.hasPrecipitation());
         builder.generationSettings(biome.getGenerationSettings());
         return builder;

@@ -19,6 +19,7 @@ import net.minecraft.world.level.chunk.PalettedContainer;
 import net.minecraft.world.level.levelgen.GenerationStep;
 import net.minecraft.world.level.levelgen.LegacyRandomSource;
 import net.minecraft.world.level.levelgen.WorldgenRandom;
+import net.minecraft.world.level.levelgen.placement.FeaturePlacer;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -280,6 +281,7 @@ public class StrathfallCaves {
         var random = new WorldgenRandom(new LegacyRandomSource(region.getSeed()));
         long seed = random.setDecorationSeed(region.getSeed(), startX, startZ);
 
+        var placer = new FeaturePlacer(region, generator);
         for (var biome : biomes) {
             var stages = biome.value().getGenerationSettings().features();
             for (int stage = GenerationStep.Decoration.LOCAL_MODIFICATIONS.ordinal(); stage < stages.size(); stage++) {
@@ -289,7 +291,7 @@ public class StrathfallCaves {
                     if (ground.hasFeature(feature)) continue;
 
                     random.setFeatureSeed(seed, index, stage);
-                    feature.placeWithBiomeCheck(region, generator, random, pos);
+                    placer.placeWithBiomeCheck(feature, random, pos);
                 }
             }
         }

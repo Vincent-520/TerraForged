@@ -18,6 +18,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.placement.FeaturePlacer;
 import net.minecraft.world.level.levelgen.placement.PlacedFeature;
 import net.minecraft.world.level.levelgen.placement.PlacementContext;
 
@@ -533,7 +534,7 @@ public final class FarSections implements FarTrees.Planter {
             for (int i = 0; i < features.length; i++) {
                 int mark = scratch.changed.size();
                 try {
-                    features[i].placeWithBiomeCheck(scratch, grown.generator, replay.seeded(chunkSeed, offset + i), pos.set(x, ground, z));
+                    new FeaturePlacer(scratch, grown.generator).placeWithBiomeCheck(features[i], replay.seeded(chunkSeed, offset + i), pos.set(x, ground, z));
                 } catch (RuntimeException failed) {
                     unGrown(features[i], failed);
                 }
@@ -596,15 +597,20 @@ public final class FarSections implements FarTrees.Planter {
         var generator = grown.generator;
         try {
             var context = new PlacementContext(scratch, generator, Optional.of(placed));
-            Stream<BlockPos> places = Stream.of(origin);
+            var current = new java.util.ArrayList<BlockPos>();
+            current.add(origin);
             for (var modifier : placed.placement()) {
-                places = places.flatMap(at -> modifier.getPositions(context, random, at));
+                var next = new java.util.ArrayList<BlockPos>();
+                for (var at : current) {
+                    modifier.modify(context, random, at, next::add);
+                }
+                current = next;
             }
-            places.forEach(at -> {
+            for (var at : current) {
                 int mark = scratch.changed.size();
                 placed.feature().value().place(scratch, generator, random, at);
                 keep(mark, at.getX(), at.getZ(), Noise.hash(seed + 9151, at.getX(), at.getZ()));
-            });
+            }
         } catch (RuntimeException failed) {
             unGrown(placed, failed);
         }

@@ -39,12 +39,15 @@ import com.terraforged.mod.worldgen.terrain.TerrainLevels;
 import com.terraforged.mod.worldgen.util.ChunkUtil;
 import com.terraforged.mod.worldgen.util.ThreadPool;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.HolderGetter;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.WorldGenRegion;
 import net.minecraft.world.level.*;
-import net.minecraft.world.level.biome.BiomeManager;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.NoiseBiomeResolver;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
@@ -52,16 +55,20 @@ import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.chunk.ChunkGeneratorStructureState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.LegacyRandomSource;
+import net.minecraft.world.level.levelgen.NoiseColumn;
 import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.WorldgenRandom;
 import net.minecraft.world.level.levelgen.blending.Blender;
+import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
 import net.minecraft.world.level.levelgen.structure.StructureSet;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
 
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.BiConsumer;
 
 public class Generator extends ChunkGenerator implements IGenerator {
     public static final MapCodec<Generator> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
@@ -171,16 +178,17 @@ public class Generator extends ChunkGenerator implements IGenerator {
     }
 
     @Override
-    public void createStructures(RegistryAccess registries, ChunkGeneratorStructureState state, StructureManager structures, ChunkAccess chunk, StructureTemplateManager templates, ResourceKey<Level> level) {
+    public CompletableFuture<ChunkAccess> createStructures(HolderGetter.Provider registries, ChunkGeneratorStructureState state, StructureManager structures, ChunkAccess chunk, StructureTemplateManager templates, ResourceKey<Level> level) {
         // Starts already here were levelled when they were made
         var existing = List.copyOf(chunk.getAllStarts().values());
-        super.createStructures(registries, state, structures, chunk, templates, level);
-
-        int seed = Seeds.get(state.randomState());
-        for (var start : chunk.getAllStarts().values()) {
-            if (existing.contains(start)) continue;
-            StructureLevelling.apply(start, (x, z) -> getFirstFree(seed, x, z), levels.maxY - 1);
-        }
+        return super.createStructures(registries, state, structures, chunk, templates, level).thenApply(result -> {
+            int seed = Seeds.get(state.randomState());
+            for (var start : result.getAllStarts().values()) {
+                if (existing.contains(start)) continue;
+                StructureLevelling.apply(start, (x, z) -> getFirstFree(seed, x, z), levels.maxY - 1);
+            }
+            return result;
+        });
     }
 
     /** The first free height above the ground or water a chunk will have at a column, making its terrain if need be. */
@@ -196,7 +204,7 @@ public class Generator extends ChunkGenerator implements IGenerator {
     }
 
     @Override
-    public CompletableFuture<ChunkAccess> createBiomes(RandomState state, Blender blender, StructureManager structures, ChunkAccess chunk) {
+    public CompletableFuture<ChunkAccess> createBiomes(NoiseBiomeResolver resolver, RandomState state, ChunkAccess chunk) {
         terrainCache.hint(Seeds.get(state), chunk.getPos());
         return CompletableFuture.supplyAsync(() -> {
             ChunkUtil.fillNoiseBiomes(chunk, biomeSource, localResource.get());
@@ -205,23 +213,15 @@ public class Generator extends ChunkGenerator implements IGenerator {
     }
 
     @Override
-    public CompletableFuture<ChunkAccess> fillFromNoise(Blender blender, RandomState state, StructureManager structureManager, ChunkAccess chunkAccess) {
+    public CompletableFuture<ChunkAccess> buildTerrain(ChunkAccess chunkAccess, Blender blender, RandomState state, StructureManager structureManager, WorldGenRegion region, Set<Holder<Biome>> biomes) {
         return terrainCache.combineAsync(ThreadPool.EXECUTOR, Seeds.get(state), chunkAccess, (chunk, terrainData) -> {
             ChunkUtil.fillChunk(levels.seaLevel, chunk, terrainData, ChunkUtil.FILLER, localResource.get());
             ChunkUtil.primeHeightmaps(levels.seaLevel, chunk, terrainData, ChunkUtil.FILLER);
             ChunkUtil.buildStructureTerrain(chunk, structureManager);
+            biomeGenerator.surface(chunk, region, state, this);
+            biomeGenerator.carve(state.seed(), chunk, region, null, this);
             return chunk;
         });
-    }
-
-    @Override
-    public void buildSurface(WorldGenRegion region, StructureManager structures, RandomState state, ChunkAccess chunk) {
-        biomeGenerator.surface(chunk, region, state, this);
-    }
-
-    @Override
-    public void applyCarvers(WorldGenRegion region, long seed, RandomState state, BiomeManager biomes, StructureManager structures, ChunkAccess chunk) {
-        biomeGenerator.carve(seed, chunk, region, biomes, this);
     }
 
     @Override
@@ -240,15 +240,14 @@ public class Generator extends ChunkGenerator implements IGenerator {
         var chunkPos = region.getCenter();
         var position = chunkPos.getWorldPosition().atY(region.getMaxY());
 
-        var holder = region.getBiome(position);
         var random = new WorldgenRandom(new LegacyRandomSource(region.getSeed()));
         random.setDecorationSeed(region.getSeed(), chunkPos.getMinBlockX(), chunkPos.getMinBlockZ());
 
-        NaturalSpawner.spawnMobsForChunkGeneration(region, holder, chunkPos, random);
+        NaturalSpawner.spawnMobsForChunkGeneration(region, position, chunkPos, random);
     }
 
     @Override
-    public int getBaseHeight(int x, int z, Heightmap.Types types, LevelHeightAccessor levelHeightAccessor, RandomState state) {
+    public int getFirstFreeHeight(int x, int z, Heightmap.Types types, LevelHeightAccessor levelHeightAccessor, RandomState state) {
         var sample = terrainCache.getSample(Seeds.get(state), x, z);
 
         float scaledBase = levels.getScaledBaseLevel(sample.baseNoise);
@@ -279,29 +278,31 @@ public class Generator extends ChunkGenerator implements IGenerator {
         int maxY = (levelHeightAccessor.getMaxY() + 1);
         int stoneEnd = Math.max(minY, Math.min(maxY, height + 1));
         int waterEnd = Math.max(stoneEnd, Math.min(maxY, surface + 1));
-        var states = new BlockState[waterEnd - minY];
-        Arrays.fill(states, 0, stoneEnd - minY, Blocks.STONE.defaultBlockState());
-        Arrays.fill(states, stoneEnd - minY, states.length, Blocks.WATER.defaultBlockState());
-
-        return new NoiseColumn(minY, states);
+        var column = new NoiseColumn(minY, Math.max(0, waterEnd - minY));
+        for (int y = minY; y < stoneEnd; y++) {
+            column.setSolid(y);
+        }
+        var water = Blocks.WATER.defaultBlockState();
+        for (int y = stoneEnd; y < waterEnd; y++) {
+            column.setFluid(y, water);
+        }
+        return column;
     }
 
     @Override
-    public void addDebugScreenInfo(List<String> lines, RandomState state, BlockPos pos) {
+    public void addDebugScreenInfo(BiConsumer<String, String> lines, RandomState state, BlockPos pos, SamplerContext context) {
         int seed = Seeds.get(state);
 
         var sample = biomeSource.getBiomeSampler().getSample();
         terrainCache.sample(seed, pos.getX(), pos.getZ(), sample);
         biomeSource.getBiomeSampler().sample(seed, pos.getX(), pos.getZ(), sample);
 
-        lines.add("");
-        lines.add("[TerraForged]");
-        lines.add("Terrain Type: " + sample.terrainType.getName());
-        lines.add("Climate Type: " + sample.climateType.name());
-        lines.add("Base Noise: " + sample.baseNoise);
-        lines.add("Height Noise: " + sample.heightNoise);
-        lines.add("Ocean Proximity: " + (1 - sample.continentNoise));
-        lines.add("River Proximity: " + (1 - sample.riverNoise));
+        lines.accept("terraforged:info", "Terrain: " + sample.terrainType.getName()
+                + ", Climate: " + sample.climateType.name()
+                + ", Base: " + sample.baseNoise
+                + ", Height: " + sample.heightNoise
+                + ", Ocean: " + (1 - sample.continentNoise)
+                + ", River: " + (1 - sample.riverNoise));
     }
 
     public static boolean isTerraForged(ChunkGenerator generator) {

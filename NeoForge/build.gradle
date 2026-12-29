@@ -31,7 +31,7 @@ neoForge {
             jvmArgument "-Ddatagen"
         }
         configureEach {
-            gameDirectory = rootProject.file("run/neoforge-1.21.11")
+            gameDirectory = rootProject.file("run/neoforge-26.4.1")
             if (providers.gradleProperty("terraforgedDev").getOrElse("true").toBoolean()) {
                 jvmArgument "-Ddev"
             }

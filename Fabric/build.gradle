@@ -1,6 +1,6 @@
 plugins {
 	id 'java'
-	id 'net.fabricmc.fabric-loom-remap'
+	id 'net.fabricmc.fabric-loom'
 }
 
 apply from: rootProject.file("common.gradle")
@@ -15,11 +15,10 @@ repositories {
 dependencies {
 	compileOnly "com.google.code.findbugs:jsr305:3.0.2"
 	// ModMenu is optional: it opens the mod's options where it is installed.
-	modCompileOnly("com.terraformersmc:modmenu:17.0.1") { transitive = false }
+	compileOnly("com.terraformersmc:modmenu:22.0.0-rc.3") { transitive = false }
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
-	mappings loom.officialMojangMappings()
-	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
-	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
 }
 
 processResources {
@@ -45,7 +44,7 @@ loom {
 			client()
 			setConfigName("Fabric Client")
 			ideConfigGenerated(true)
-			runDir("../run/fabric-1.21.11")
+			runDir("../run/fabric-26.4.1")
 			if (providers.gradleProperty("terraforgedDev").getOrElse("true").toBoolean()) {
 				vmArgs "-Ddev"
 			}
@@ -54,7 +53,7 @@ loom {
 			server()
 			setConfigName("Fabric Server")
 			ideConfigGenerated(true)
-			runDir("../run/fabric-1.21.11")
+			runDir("../run/fabric-26.4.1")
 			if (providers.gradleProperty("terraforgedDev").getOrElse("true").toBoolean()) {
 				vmArgs "-Ddev"
 			}

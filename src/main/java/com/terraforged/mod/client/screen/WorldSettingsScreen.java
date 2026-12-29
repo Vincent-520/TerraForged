@@ -15,7 +15,8 @@ import com.terraforged.mod.worldgen.terrain.TerrainLevels;
 import com.terraforged.strathfall.preview.TilePreview;
 import com.terraforged.strathfall.preview.WorldPreview;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.CycleButton;
@@ -24,8 +25,8 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationContext;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.ExternalTextureProvider;
+import net.minecraft.client.renderer.texture.TextureResources;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
@@ -121,7 +122,7 @@ public class WorldSettingsScreen extends Screen {
 
     // Drawing it.
     private final ExecutorService painter = Executors.newSingleThreadExecutor(daemon("TerraForged-Preview-Paint"));
-    private DynamicTexture texture;
+    private TextureResources texture;
     private Picture shown;
     private boolean painting;
     private boolean stale;
@@ -181,7 +182,7 @@ public class WorldSettingsScreen extends Screen {
 
     @Override
     protected void init() {
-        int panelWidth = Mth.clamp(width / 3, 150, 230);
+        int panelWidth = Math.clamp(width / 3, 150, 230);
         int panelX = width - panelWidth - MARGIN;
         int bottom = height - 28;
 
@@ -281,7 +282,7 @@ public class WorldSettingsScreen extends Screen {
             }
         }
         presetHeight = offset;
-        presetScroll = Mth.clamp(presetScroll, 0, Math.max(0, presetHeight - (listBottom - listTop)));
+        presetScroll = Math.clamp(presetScroll, 0, Math.max(0, presetHeight - (listBottom - listTop)));
 
         var nameBox = new EditBox(font, panelX + 1, bottom - 47, panelWidth - 2, 18, Component.translatable("terraforged.settings.preset.name"));
         nameBox.setMaxLength(StrathfallPresets.LONGEST_NAME);
@@ -431,7 +432,19 @@ public class WorldSettingsScreen extends Screen {
         } catch (IOException e) {
             TerraForged.LOG.warn("Could not make the preset folder {}", PRESETS, e);
         }
-        Util.getPlatform().openPath(PRESETS);
+        try {
+            String path = PRESETS.toAbsolutePath().toString();
+            String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+            if (os.contains("win")) {
+                new ProcessBuilder("explorer.exe", path).start();
+            } else if (os.contains("mac")) {
+                new ProcessBuilder("open", path).start();
+            } else {
+                new ProcessBuilder("xdg-open", path).start();
+            }
+        } catch (Exception e) {
+            TerraForged.LOG.warn("Could not open presets folder {}", PRESETS, e);
+        }
     }
 
     /** Shows the whole world in the middle of the map, or of an endless one the four tiles round the origin. */
@@ -453,12 +466,12 @@ public class WorldSettingsScreen extends Screen {
     }
 
     private void arrange() {
-        scroll = Mth.clamp(scroll, 0, Math.max(0, listHeight - (listBottom - listTop)));
+        scroll = Math.clamp(scroll, 0, Math.max(0, listHeight - (listBottom - listTop)));
         for (Row row : rows) {
             if (row.slider == null) continue;
             int y = listTop + row.offset - (int) scroll;
             row.slider.setPosition(listX, y);
-            row.slider.visible = y + 20 > listTop && y < listBottom;
+            row.slider.setVisible(y + 20 > listTop && y < listBottom);
         }
     }
 
@@ -502,13 +515,13 @@ public class WorldSettingsScreen extends Screen {
         if ((Object) parent instanceof SettingsPackHost host) {
             host.terraforged$applySettingsPack(applied);
         } else {
-            minecraft.setScreen(parent);
+            minecraft.setScreenAndShow(parent);
         }
     }
 
     @Override
     public void onClose() {
-        minecraft.setScreen(parent);
+        minecraft.setScreenAndShow(parent);
     }
 
     @Override
@@ -616,34 +629,35 @@ public class WorldSettingsScreen extends Screen {
     }
 
     private void show(Picture picture) {
-        if (texture == null || texture.getPixels() == null || texture.getPixels().getWidth() != picture.width
-                || texture.getPixels().getHeight() != picture.height) {
-            texture = new DynamicTexture("terraforged_world_preview", picture.width, picture.height, false);
-            minecraft.getTextureManager().register(TEXTURE, texture);
-        }
-
-        NativeImage image = texture.getPixels();
+        NativeImage image = new NativeImage(picture.width, picture.height, false);
         int[] pixels = picture.pixels;
         for (int y = 0, i = 0; y < picture.height; y++) {
             for (int x = 0; x < picture.width; x++, i++) {
                 image.setPixel(x, y, pixels[i]);
             }
         }
-        texture.upload();
+        TextureResources resources = TextureResources.from2dImage(() -> "terraforged_world_preview", image);
+        minecraft.getTextureManager().registerProvider(TEXTURE, new ExternalTextureProvider(resources));
+        if (texture != null) {
+            texture.close();
+        }
+        texture = resources;
         shown = picture;
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
         work();
-        super.render(graphics, mouseX, mouseY, partialTick);
+        super.extractRenderState(graphics);
 
-        graphics.drawCenteredString(font, title, width / 2, 8, 0xffffffff);
+        graphics.centeredText(font, title, width / 2, 8, 0xffffffff);
+        int mouseX = (int) minecraft.mouseHandler.getScaledXPos(minecraft.getWindow());
+        int mouseY = (int) minecraft.mouseHandler.getScaledYPos(minecraft.getWindow());
         renderMap(graphics, mouseX, mouseY);
-        renderList(graphics, mouseX, mouseY, partialTick);
+        renderList(graphics, mouseX, mouseY);
     }
 
-    private void renderMap(GuiGraphics graphics, int mouseX, int mouseY) {
+    private void renderMap(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         graphics.fill(mapX - 1, mapY - 1, mapX + mapWidth + 1, mapY + mapHeight + 1, 0xff000000);
         graphics.fill(mapX, mapY, mapX + mapWidth, mapY + mapHeight, 0xff13325c);
 
@@ -658,7 +672,7 @@ public class WorldSettingsScreen extends Screen {
             pose.pushMatrix();
             pose.translate((float) (mapX + (shown.west - west) / zoom), (float) (mapY + (shown.north - north) / zoom));
             pose.scale(size, size);
-            graphics.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, 0, 0, 0F, 0F, shown.width, shown.height, shown.width, shown.height);
+            graphics.blit(GuiPipeline.TEXTURED, TEXTURE, 0, 0, 0F, 0F, shown.width, shown.height, shown.width, shown.height);
             pose.popMatrix();
 
             if (shown.west != west || shown.north != north || shown.layer != layer || shown.preview != preview
@@ -680,7 +694,7 @@ public class WorldSettingsScreen extends Screen {
         graphics.fill(barX, barY, barX + bar, barY + 1, 0xffffffff);
         graphics.fill(barX, barY - 2, barX + 1, barY + 1, 0xffffffff);
         graphics.fill(barX + bar - 1, barY - 2, barX + bar, barY + 1, 0xffffffff);
-        graphics.drawCenteredString(font, label, barX + bar / 2, barY - 10, 0xffffffff);
+        graphics.centeredText(font, label, barX + bar / 2, barY - 10, 0xffffffff);
 
         Component status = null;
         boolean bad = failure != null || presetFailure != null;
@@ -697,14 +711,14 @@ public class WorldSettingsScreen extends Screen {
             if (preview.endless() || Math.abs(x) < half && Math.abs(z) < half) {
                 status = Component.translatable("terraforged.settings.here", (long) Math.floor(x), (long) Math.floor(z),
                         Math.round(preview.settings.seaLevel + preview.height(x, z)), Math.round(preview.temperature(x, z)),
-                        Math.round(Mth.clamp(preview.moisture(x, z) / 1.2, 0, 1) * 100));
+                        Math.round(Math.clamp(preview.moisture(x, z) / 1.2, 0, 1) * 100));
             }
         }
 
         if (status != null) {
             int textWidth = Math.min(font.width(status), mapWidth - 8);
             graphics.fill(mapX + 3, mapY + 3, mapX + textWidth + 9, mapY + 16, 0x90000000);
-            graphics.drawString(font, status, mapX + 6, mapY + 6, bad ? 0xffff8080 : 0xffffffff);
+            graphics.text(font, status, mapX + 6, mapY + 6, bad ? 0xffff8080 : 0xffffffff);
         }
     }
 
@@ -715,39 +729,37 @@ public class WorldSettingsScreen extends Screen {
         return (lead >= 5 ? 5 : lead >= 2 ? 2 : 1) * power;
     }
 
-    private void renderList(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+    private void renderList(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         if (presetView) {
             renderPresets(graphics, mouseX, mouseY);
             return;
         }
 
         graphics.enableScissor(listX, listTop, listX + listWidth + 6, listBottom);
-        boolean over = mouseY >= listTop && mouseY < listBottom;
         for (Row row : rows) {
             int y = listTop + row.offset - (int) scroll;
             if (row.slider != null) {
-                // A slider cut off by the list's edge does not light up for a mouse beyond that edge.
-                row.slider.render(graphics, over ? mouseX : -1, over ? mouseY : -1, partialTick);
+                row.slider.extractRenderState(graphics);
             } else if (row.heading == null) {
                 if (y + HEADING > listTop && y < listBottom) {
-                    graphics.drawString(font, Component.translatable("terraforged.settings.preset", presetTitle()), listX + 2, y + 2, 0xffffffff);
+                    graphics.text(font, Component.translatable("terraforged.settings.preset", presetTitle()), listX + 2, y + 2, 0xffffffff);
                 }
             } else if (y + HEADING > listTop && y < listBottom) {
-                graphics.drawString(font, row.heading, listX + 2, y + 4, 0xffa0a0a0);
+                graphics.text(font, row.heading, listX + 2, y + 4, 0xffa0a0a0);
             }
         }
         graphics.disableScissor();
         renderScrollBar(graphics, listHeight, scroll);
     }
 
-    private void renderPresets(GuiGraphics graphics, int mouseX, int mouseY) {
+    private void renderPresets(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         graphics.enableScissor(listX, listTop, listX + listWidth + 6, listBottom);
         for (PresetRow row : presetRows) {
             int y = listTop + row.offset - (int) presetScroll;
             int rowHeight = row.height();
             if (y + rowHeight <= listTop || y >= listBottom) continue;
             if (row.preset == null) {
-                graphics.drawString(font, row.text, listX + (row.note ? 6 : 2), y + 4, row.note ? 0xff707070 : 0xffa0a0a0);
+                graphics.text(font, row.text, listX + (row.note ? 6 : 2), y + 4, row.note ? 0xff707070 : 0xffa0a0a0);
                 continue;
             }
 
@@ -758,16 +770,16 @@ public class WorldSettingsScreen extends Screen {
             } else if (presetAt(mouseX, mouseY) == row.preset) {
                 graphics.fill(listX, y, listX + listWidth, y + rowHeight, 0x40ffffff);
             }
-            graphics.drawString(font, chosen ? presetTitle() : title(row.preset), listX + 6, y + 4, 0xffffffff);
+            graphics.text(font, chosen ? presetTitle() : title(row.preset), listX + 6, y + 4, 0xffffffff);
             for (int i = 0; i < row.description.size(); i++) {
-                graphics.drawString(font, row.description.get(i), listX + 6, y + ENTRY + i * DESCRIPTION_LINE, 0xffa0a0a0);
+                graphics.text(font, row.description.get(i), listX + 6, y + ENTRY + i * DESCRIPTION_LINE, 0xffa0a0a0);
             }
         }
         graphics.disableScissor();
         renderScrollBar(graphics, presetHeight, presetScroll);
     }
 
-    private void renderScrollBar(GuiGraphics graphics, int height, double scrolled) {
+    private void renderScrollBar(GuiGraphicsExtractor graphics, int height, double scrolled) {
         int view = listBottom - listTop;
         if (height <= view) return;
 
@@ -809,8 +821,8 @@ public class WorldSettingsScreen extends Screen {
         }
         if (presetView && overList(mouseX, mouseY)) {
             var preset = presetAt(mouseX, mouseY);
-            if (preset != null && event.button() == 0) {
-                minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+            if (preset != null && event.isLeftMouse()) {
+                minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK));
                 load(preset);
             }
             return true;
@@ -819,7 +831,7 @@ public class WorldSettingsScreen extends Screen {
         if (!overList(mouseX, mouseY)) {
             for (Row row : rows) {
                 if (row.slider != null && row.slider.isMouseOver(mouseX, mouseY)) {
-                    row.slider.visible = false;
+                    row.slider.setVisible(false);
                 }
             }
             boolean handled = super.mouseClicked(event, doubleClick);
@@ -852,14 +864,14 @@ public class WorldSettingsScreen extends Screen {
             // The block under the mouse stays under it.
             double x = centreX + (mouseX - mapX - mapWidth * 0.5) * zoom;
             double z = centreZ + (mouseY - mapY - mapHeight * 0.5) * zoom;
-            zoom = Mth.clamp(zoom * Math.pow(1.25, -scrollY), Math.min(CLOSEST, farthest()), farthest());
+            zoom = Math.clamp(zoom * Math.pow(1.25, -scrollY), Math.min(CLOSEST, farthest()), farthest());
             centreX = x - (mouseX - mapX - mapWidth * 0.5) * zoom;
             centreZ = z - (mouseY - mapY - mapHeight * 0.5) * zoom;
             hold();
             return true;
         }
         if (presetView && overList(mouseX, mouseY)) {
-            presetScroll = Mth.clamp(presetScroll - scrollY * ENTRY, 0, Math.max(0, presetHeight - (listBottom - listTop)));
+            presetScroll = Math.clamp(presetScroll - scrollY * ENTRY, 0, Math.max(0, presetHeight - (listBottom - listTop)));
             return true;
         }
         if (overList(mouseX, mouseY)) {
@@ -874,8 +886,8 @@ public class WorldSettingsScreen extends Screen {
     private void hold() {
         if (options.endless()) return;
         double half = options.get(StrathfallOptions.WORLD_SIZE) * 0.5;
-        centreX = Mth.clamp(centreX, -half, half);
-        centreZ = Mth.clamp(centreZ, -half, half);
+        centreX = Math.clamp(centreX, -half, half);
+        centreZ = Math.clamp(centreZ, -half, half);
     }
 
     private final class OptionSlider extends AbstractSliderButton {

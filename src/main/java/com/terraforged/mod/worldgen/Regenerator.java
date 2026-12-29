@@ -67,10 +67,10 @@ public class Regenerator {
 
         for (int dz = -radius; dz <= radius; dz++) {
             for (int dx = -radius; dx <= radius; dx++) {
-                int x = pos.x + dx;
-                int z = pos.z + dz;
+                int x = pos.x() + dx;
+                int z = pos.z() + dz;
                 var chunkPos = new ChunkPos(x, z);
-                long chunkIndex = chunkPos.toLong();
+                long chunkIndex = chunkPos.pack();
 
                 chunkSource.chunkMap.write(chunkPos, (CompoundTag) null);
 

@@ -29,23 +29,13 @@ import com.terraforged.mod.worldgen.Seeds;
 import com.terraforged.mod.worldgen.biome.surface.StrathfallSurface;
 import com.terraforged.mod.worldgen.biome.surface.Surface;
 import com.terraforged.mod.worldgen.noise.strathfall.StrathfallNoise;
-import com.terraforged.mod.worldgen.util.NoiseChunkUtil;
 import net.minecraft.server.level.WorldGenRegion;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.levelgen.RandomState;
-import net.minecraft.world.level.levelgen.WorldGenerationContext;
 
 public class SurfaceDecorator {
     public void decorate(ChunkAccess chunk, WorldGenRegion region, Generator generator, RandomState state) {
-        var context = new WorldGenerationContext(generator, region);
-        var noiseChunk = NoiseChunkUtil.getNoiseChunk(chunk, state, generator);
-
-        var biomes = generator.getBiomeSource().getRegistry();
-        var biomeManager = region.getBiomeManager();
-
-        var surface = state.surfaceSystem();
-        var surfaceRules = generator.getVanillaGen().getSettings().value().surfaceRule();
-        surface.buildSurface(state, biomeManager, biomes, false, context, chunk, noiseChunk, surfaceRules);
+        // In MC 26.4.1 surface generation is unified in buildTerrain; Strathfall lays its own surface in decoratePost.
     }
 
     public void decoratePost(ChunkAccess chunk, WorldGenRegion region, Generator generator) {

@@ -47,8 +47,8 @@ public final class StrathfallBiomeTable {
     private static final Edges HEIGHT = new Edges(
             new float[]{0.2F, 0.22F, 0.3F, 0.5F}, new boolean[]{true, true, true, false});
     private static final Edges CHOICE = new Edges(
-            new float[]{0.5F, 0.6F, 0.62F, 0.7F, 0.72F, 0.75F, 0.8F, 0.88F, 0.93F, 0.94F, 0.96F},
-            new boolean[]{false, false, false, false, false, false, false, false, true, true, true});
+            new float[]{0.5F, 0.55F, 0.6F, 0.62F, 0.7F, 0.72F, 0.75F, 0.78F, 0.8F, 0.88F, 0.93F, 0.94F, 0.96F},
+            new boolean[]{false, false, false, false, false, false, false, false, false, false, true, true, true});
 
     /** The biomes of the rules that are scarce by design, which share the rare tier with the scarce biomes of mods. */
     private static final Set<ResourceKey<Biome>> RARE_RULES = Set.of(

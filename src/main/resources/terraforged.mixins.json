@@ -3,7 +3,7 @@
   "minVersion": "0.8",
   "package": "com.terraforged.mod.mixin",
   "refmap": "terraforged.mixins.refmap.json",
-  "compatibilityLevel": "JAVA_21",
+  "compatibilityLevel": "JAVA_25",
   "client": [
     "client.MixinCreateWorldScreen",
     "client.MixinWeatherEffectRenderer",
@@ -16,7 +16,6 @@
     "common.MixinPackRepository",
     "common.MixinRegistryAccess",
     "common.MixinRegistryOps",
-    "common.MixinRandomState",
     "common.MixinServerLevel",
     "common.MixinTreeFeature",
     "common.MixinWorldDimensions",

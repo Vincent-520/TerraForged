@@ -24,7 +24,6 @@
 
 package com.terraforged.mod.worldgen.biome.vegetation;
 
-import com.google.common.collect.ImmutableSet;
 import com.terraforged.mod.TerraForged;
 import com.terraforged.mod.worldgen.asset.VegetationConfig;
 import net.minecraft.core.Holder;
@@ -32,32 +31,34 @@ import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.levelgen.GenerationStep;
-import net.minecraft.world.level.levelgen.feature.ConfiguredFeature;
+import net.minecraft.world.level.levelgen.feature.Feature;
+import net.minecraft.world.level.levelgen.placement.BiomeFilter;
+import net.minecraft.world.level.levelgen.placement.CountOnEveryLayerPlacement;
+import net.minecraft.world.level.levelgen.placement.CountPlacement;
+import net.minecraft.world.level.levelgen.placement.InSquarePlacement;
+import net.minecraft.world.level.levelgen.placement.NoiseBasedCountPlacement;
+import net.minecraft.world.level.levelgen.placement.NoiseThresholdCountPlacement;
 import net.minecraft.world.level.levelgen.placement.PlacedFeature;
 import net.minecraft.world.level.levelgen.placement.PlacementModifier;
-import net.minecraft.world.level.levelgen.placement.PlacementModifierType;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Predicate;
 
 public class VegetationFeatures {
     public static VegetationFeatures NONE = new VegetationFeatures();
     public static final int STAGE = GenerationStep.Decoration.VEGETAL_DECORATION.ordinal();
 
-    private static final Set<PlacementModifierType<?>> BIOME_CHECK = Set.of(PlacementModifierType.BIOME_FILTER);
+    private static final Predicate<PlacementModifier> EXCLUSIONS = placement ->
+            placement instanceof BiomeFilter
+                    || placement instanceof CountPlacement
+                    || placement instanceof CountOnEveryLayerPlacement
+                    || placement instanceof NoiseBasedCountPlacement
+                    || placement instanceof NoiseThresholdCountPlacement;
 
-    private static final Set<PlacementModifierType<?>> EXCLUSIONS = Set.of(
-            PlacementModifierType.BIOME_FILTER,
-            PlacementModifierType.COUNT,
-            PlacementModifierType.COUNT_ON_EVERY_LAYER,
-            PlacementModifierType.NOISE_BASED_COUNT,
-            PlacementModifierType.NOISE_THRESHOLD_COUNT);
-
-    private static final Set<PlacementModifierType<?>> TREE_EXCLUSIONS = ImmutableSet.<PlacementModifierType<?>>builder()
-            .addAll(EXCLUSIONS)
-            .add(PlacementModifierType.IN_SQUARE)
-            .build();
+    private static final Predicate<PlacementModifier> TREE_EXCLUSIONS = placement ->
+            EXCLUSIONS.test(placement) || placement instanceof InSquarePlacement;
 
     protected static final String[] TREE_KEYWORDS = {"tree", "spruce", "oak", "birch", "pine", "dark_forest_vegetation"};
     protected static final String[] GRASS_KEYWORDS = {"grass"};
@@ -130,7 +131,7 @@ public class VegetationFeatures {
         return false;
     }
 
-    public static PlacedFeature unwrap(Holder<PlacedFeature> supplier, Set<PlacementModifierType<?>> exclusions, boolean custom) {
+    public static PlacedFeature unwrap(Holder<PlacedFeature> supplier, Predicate<PlacementModifier> exclusions, boolean custom) {
         if (!custom) return supplier.value();
 
         try {
@@ -138,7 +139,7 @@ public class VegetationFeatures {
 
             var feature = getFeature(placed);
             var placements = new ArrayList<>(getPlacements(placed));
-            placements.removeIf(placement -> exclusions.contains(placement.type()));
+            placements.removeIf(exclusions);
 
             return new PlacedFeature(feature, placements);
         } catch (Throwable t) {
@@ -147,8 +148,7 @@ public class VegetationFeatures {
         }
     }
 
-    @SuppressWarnings("unchecked")
-    protected static Holder<ConfiguredFeature<?, ?>> getFeature(PlacedFeature feature) throws Throwable {
+    protected static Holder<Feature> getFeature(PlacedFeature feature) throws Throwable {
         return feature.feature();
     }
 

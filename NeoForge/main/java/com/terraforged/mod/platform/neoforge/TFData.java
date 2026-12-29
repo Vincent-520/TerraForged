@@ -53,8 +53,6 @@ public class TFData extends Stage {
     }
 
     void onGenerateData(GatherDataEvent.Server event) {
-        var path = event.getGenerator().getPackOutput().getOutputFolder().resolve("resources/default");
-
-        event.getGenerator().addProvider(true, new TerraForgedDataProvider(path));
+        event.getGenerator().getVanillaPack(true).addProvider(output -> new TerraForgedDataProvider(output.getOutputFolder().resolve("resources/default")));
     }
 }

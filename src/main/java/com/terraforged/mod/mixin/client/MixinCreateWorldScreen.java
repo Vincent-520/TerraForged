@@ -96,7 +96,7 @@ public abstract class MixinCreateWorldScreen implements SettingsPackHost {
         var current = uiState.getSettings().dataConfiguration();
         var selection = getDataPackSelectionSettings(current);
         if (selection == null) {
-            Minecraft.getInstance().setScreen(screen);
+            Minecraft.getInstance().setScreenAndShow(screen);
             return;
         }
 
@@ -105,7 +105,7 @@ public abstract class MixinCreateWorldScreen implements SettingsPackHost {
         } catch (Exception e) {
             // The world still takes the settings, which are saved with it; only the pack that records them is lost.
             TerraForged.LOG.error("Failed to write the world settings datapack", e);
-            Minecraft.getInstance().setScreen(screen);
+            Minecraft.getInstance().setScreenAndShow(screen);
             return;
         }
 
@@ -113,7 +113,7 @@ public abstract class MixinCreateWorldScreen implements SettingsPackHost {
         repository.reload();
         if (!repository.isAvailable(SettingsPack.ID)) {
             TerraForged.LOG.error("The world settings datapack was not discovered: {}", SettingsPack.ID);
-            Minecraft.getInstance().setScreen(screen);
+            Minecraft.getInstance().setScreenAndShow(screen);
             return;
         }
 

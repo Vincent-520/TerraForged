@@ -32,11 +32,11 @@ public final class BuiltinBiomes {
     public static final Registry<Biome> REGISTRY = create();
 
     private static Registry<Biome> create() {
-        var lookup = VanillaRegistries.createLookup().lookupOrThrow(Registries.BIOME);
+        var lookup = VanillaRegistries.createWorldLookup().lookupOrThrow(Registries.BIOME);
         var registry = new MappedRegistry<Biome>(Registries.BIOME, Lifecycle.stable(), false);
         lookup.listElements().forEach(holder -> registry.register(holder.key(), holder.value(), new RegistrationInfo(Optional.empty(), Lifecycle.stable())));
         registry.freeze();
-        try (var resources = new MultiPackResourceManager(PackType.SERVER_DATA, List.of(new ServerPacksSource(new DirectoryValidator(path -> false)).getVanillaPack()))) {
+        try (var resources = new MultiPackResourceManager(PackType.SERVER_DATA, List.of(new ServerPacksSource(new DirectoryValidator(path -> false)).getVanillaPack().fullResources()))) {
             com.terraforged.mod.util.TagLoader.bindTags(new RegistryAccess.ImmutableRegistryAccess(List.of(registry)), resources);
         }
         return registry;
@@ -45,14 +45,14 @@ public final class BuiltinBiomes {
         var base = RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
         var defaults = DataPackExporter.getDefaultsPath();
         var packs = new ArrayList<PackResources>();
-        packs.add(new ServerPacksSource(new DirectoryValidator(path -> false)).getVanillaPack());
+        packs.add(new ServerPacksSource(new DirectoryValidator(path -> false)).getVanillaPack().fullResources());
         CommonAPI.get().collectDataPacks(packs::add);
         packs.add(new PathPackResources(new PackLocationInfo("terraforged:default", Component.literal("TerraForged"), PackSource.BUILT_IN, Optional.empty()), defaults.getLeft().resolve(defaults.getRight())));
         try (var resources = new MultiPackResourceManager(PackType.SERVER_DATA, packs)) {
             // The worldgen registries refer to the tags of the static ones, which have to be loaded first.
             var tags = TagLoader.loadTagsForExistingRegistries(resources, base);
             var lookups = TagLoader.buildUpdatedLookups(base, tags);
-            var dynamic = RegistryDataLoader.load(resources, lookups, RegistryDataLoader.WORLDGEN_REGISTRIES);
+            var dynamic = RegistryDataLoader.load(resources, lookups, RegistryDataLoader.WORLD_REGISTRIES, net.minecraft.util.Util.backgroundExecutor()).join();
             tags.forEach(Registry.PendingTags::apply);
             return new RegistryAccess.ImmutableRegistryAccess(Stream.concat(base.registries(), dynamic.registries()).map(RegistryAccess.RegistryEntry::value).toList()).freeze();
         }

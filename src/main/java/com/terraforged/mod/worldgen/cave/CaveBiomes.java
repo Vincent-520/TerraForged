@@ -35,7 +35,7 @@ public final class CaveBiomes {
     }
 
     private enum Shape {
-        LUSH, DRIPSTONE, DEEP_DARK, OTHER
+        LUSH, DRIPSTONE, DEEP_DARK, SULFUR, ICE, OTHER
     }
 
     private final Registry<Biome> registry;
@@ -53,7 +53,8 @@ public final class CaveBiomes {
         var kinds = new ArrayList<Kind>();
         var holders = new ArrayList<Holder<Biome>>();
         for (var biome : registry.asHolderIdMap()) {
-            if (!BiomeUtil.has(biome, IS_CAVE) || BiomeUtil.has(biome, BiomeTags.IS_NETHER)
+            boolean knownVanillaCave = biome.is(Biomes.SULFUR_CAVES) || biome.is(Biomes.ICE_CAVES);
+            if ((!knownVanillaCave && !BiomeUtil.has(biome, IS_CAVE)) || BiomeUtil.has(biome, BiomeTags.IS_NETHER)
                     || BiomeUtil.has(biome, BiomeTags.IS_END)) {
                 continue;
             }
@@ -65,6 +66,8 @@ public final class CaveBiomes {
             var shape = biome.is(Biomes.LUSH_CAVES) ? Shape.LUSH
                     : biome.is(Biomes.DRIPSTONE_CAVES) ? Shape.DRIPSTONE
                     : biome.is(Biomes.DEEP_DARK) ? Shape.DEEP_DARK
+                    : biome.is(Biomes.SULFUR_CAVES) ? Shape.SULFUR
+                    : biome.is(Biomes.ICE_CAVES) ? Shape.ICE
                     : Shape.OTHER;
             kinds.add(new Kind(biome, shape));
         }
@@ -116,10 +119,13 @@ public final class CaveBiomes {
         double wet = Noise.smoothstep(0.45, 0.85, site.moisture());
         double dry = 1.0 - Noise.smoothstep(0.3, 0.6, site.moisture());
         double steep = Noise.smoothstep(0.2, 0.45, site.broadSlope());
+        double volcanic = Math.min(1.0, site.volcanic() * 2.0);
         return switch (shape) {
             case LUSH -> level == HIGH ? 0.06 * wet : level < deepest ? 0.12 * wet : 0.0;
             case DRIPSTONE -> (0.1 + 0.12 * dry + 0.08 * steep) * (level == HIGH ? 0.5 : 1.0);
             case DEEP_DARK -> level == deepest ? 0.3 : 0.0;
+            case SULFUR -> level == HIGH ? 0.03 : 0.1 * (0.6 + 0.4 * dry);
+            case ICE -> level == HIGH ? 0.08 * (1.0 - volcanic) : level < deepest ? 0.1 * (1.0 - volcanic) : 0.0;
             case OTHER -> level > HIGH ? 0.08 : 0.0;
         };
     }

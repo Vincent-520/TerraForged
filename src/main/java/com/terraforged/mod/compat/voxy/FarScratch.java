@@ -25,6 +25,7 @@ import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeManager;
+import net.minecraft.world.level.biome.NoiseBiomeResolver;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeavesBlock;
@@ -61,7 +62,7 @@ import java.util.function.Predicate;
  * <p>It may instead be laid as a stretch of the world's own ground, as far ground holds it ({@link Land}), for
  * trees to be grown where the game will grow them and find what they would find there.
  */
-public final class FarScratch implements WorldGenLevel {
+public final class FarScratch implements WorldGenLevel, NoiseBiomeResolver {
     /** Y of the turf. What a feature sets above it is what it grew. */
     static final int GROUND = 63;
 
@@ -244,7 +245,7 @@ public final class FarScratch implements WorldGenLevel {
             int column = column(x, z);
             if (column >= 0 && !state.isAir()) {
                 anyTop[column] = Math.max(anyTop[column], y + 1);
-                if (state.blocksMotion()) {
+                if (state.isSolid()) {
                     solidTop[column] = Math.max(solidTop[column], y + 1);
                     if (!(state.getBlock() instanceof LeavesBlock)) trunkTop[column] = Math.max(trunkTop[column], y + 1);
                 }
@@ -254,7 +255,7 @@ public final class FarScratch implements WorldGenLevel {
 
         set.put(pos.asLong(), state);
         if (!state.isAir()) {
-            long column = ChunkPos.asLong(pos.getX(), pos.getZ());
+            long column = ChunkPos.pack(pos.getX(), pos.getZ());
             if (y + 1 > tops.get(column)) tops.put(column, y + 1);
         }
         return true;
@@ -313,7 +314,7 @@ public final class FarScratch implements WorldGenLevel {
                 case OCEAN_FLOOR -> column >= 0 ? Math.max(ground + 1, solidTop[column]) : ground + 1;
             };
         }
-        return tops.get(ChunkPos.asLong(x, z));
+        return tops.get(ChunkPos.pack(x, z));
     }
 
     @Override
@@ -323,7 +324,7 @@ public final class FarScratch implements WorldGenLevel {
 
     @Override
     public ChunkAccess getChunk(int x, int z, ChunkStatus status, boolean required) {
-        long key = ChunkPos.asLong(x, z);
+        long key = ChunkPos.pack(x, z);
         var chunk = chunks.get(key);
         if (chunk == null) {
             // Only somewhere for a feature to leave its notes: the blocks are kept by the patch itself.
@@ -339,7 +340,7 @@ public final class FarScratch implements WorldGenLevel {
     }
 
     @Override
-    public Holder<Biome> getUncachedNoiseBiome(int x, int y, int z) {
+    public Holder<Biome> getUncachedBiome(int x, int y, int z) {
         return land != null ? land.biome(x << 2, y << 2, z << 2) : biome;
     }
 
@@ -353,7 +354,6 @@ public final class FarScratch implements WorldGenLevel {
         return land != null ? land.biome(pos.getX(), pos.getY(), pos.getZ()) : biome;
     }
 
-    @Override
     public BiomeManager getBiomeManager() {
         return biomes;
     }
@@ -477,12 +477,10 @@ public final class FarScratch implements WorldGenLevel {
         return false;
     }
 
-    @Override
     public float getShade(Direction direction, boolean shade) {
         return 1F;
     }
 
-    @Override
     public int getBlockTint(BlockPos pos, ColorResolver resolver) {
         return -1;
     }

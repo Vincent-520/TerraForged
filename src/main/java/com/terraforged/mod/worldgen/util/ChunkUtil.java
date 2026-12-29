@@ -51,7 +51,7 @@ public class ChunkUtil {
     public static final FillerBlock FILLER = ChunkUtil::getFiller;
     public static final Supplier<ByteBuf> FULL_SECTION = Suppliers.memoize(ChunkUtil::createFullPalette);
 
-    public static void fillNoiseBiomes(ChunkAccess chunk, BiomeSource source, GeneratorResource resource) {
+    public static void fillNoiseBiomes(ChunkAccess chunk, Source source, GeneratorResource resource) {
         var pos = chunk.getPos();
         int biomeX = QuartPos.fromBlock(pos.getMinBlockX());
         int biomeZ = QuartPos.fromBlock(pos.getMinBlockZ());
@@ -60,14 +60,14 @@ public class ChunkUtil {
         var biomeBuffer = resource.biomeBuffer2D;
         for (int dz = 0; dz < 4; dz++) {
             for (int dx = 0; dx < 4; dx++) {
-                var biome = source.getNoiseBiome(biomeX + dx, -1, biomeZ + dz, Source.NOOP_CLIMATE_SAMPLER);
+                var biome = source.getNoiseBiome(biomeX + dx, -1, biomeZ + dz);
                 biomeBuffer.set(dx, dz, biome);
             }
         }
 
         for(int i = heightAccessor.getMinSectionY(); i < (heightAccessor.getMaxSectionY() + 1); ++i) {
             var chunkSection = chunk.getSection(chunk.getSectionIndexFromSectionY(i));
-            chunkSection.fillBiomesFromNoise(biomeBuffer, Source.NOOP_CLIMATE_SAMPLER, 0, i << 2, 0);
+            chunkSection.fillBiome(biomeBuffer, 0, i << 2, 0);
         }
     }
 

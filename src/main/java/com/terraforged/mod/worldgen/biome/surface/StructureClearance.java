@@ -38,8 +38,8 @@ public final class StructureClearance {
 
         // 1. Gather the pieces near the chunk from the starts referenced here and by its neighbours
         Set<StructureStart> starts = Collections.newSetFromMap(new IdentityHashMap<>());
-        for (int cz = chunkPos.z - 1; cz <= chunkPos.z + 1; cz++) {
-            for (int cx = chunkPos.x - 1; cx <= chunkPos.x + 1; cx++) {
+        for (int cz = chunkPos.z() - 1; cz <= chunkPos.z() + 1; cz++) {
+            for (int cx = chunkPos.x() - 1; cx <= chunkPos.x() + 1; cx++) {
                 var references = region.getChunk(cx, cz, ChunkStatus.STRUCTURE_REFERENCES).getAllReferences();
                 for (var entry : references.entrySet()) {
                     if (entry.getKey().step() != GenerationStep.Decoration.SURFACE_STRUCTURES) continue;

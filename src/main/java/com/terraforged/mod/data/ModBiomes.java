@@ -34,8 +34,9 @@ import net.minecraft.data.worldgen.placement.AquaticPlacements;
 import net.minecraft.data.worldgen.placement.CavePlacements;
 import net.minecraft.data.worldgen.placement.MiscOverworldPlacements;
 import net.minecraft.data.worldgen.placement.VegetationPlacements;
+import net.minecraft.util.ARGB;
 import net.minecraft.world.attribute.EnvironmentAttributes;
-import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.level.biome.*;
 import net.minecraft.world.level.levelgen.GenerationStep;
@@ -48,8 +49,8 @@ public interface ModBiomes {
 
     static void register() {
         TerraForged.register(BIOMES, "cave", ModBiome.create(Biomes.DRIPSTONE_CAVES, builder -> {
-            var lookup = VanillaRegistries.createLookup();
-            var genSettings = new BiomeGenerationSettings.Builder(lookup.lookupOrThrow(Registries.PLACED_FEATURE), lookup.lookupOrThrow(Registries.CONFIGURED_CARVER));
+            var lookup = VanillaRegistries.createWorldLookup();
+            var genSettings = new BiomeGenerationSettings.Builder(lookup.lookupOrThrow(Registries.PLACED_FEATURE), lookup.lookupOrThrow(Registries.CARVER));
             genSettings.addFeature(GenerationStep.Decoration.LOCAL_MODIFICATIONS, CavePlacements.LARGE_DRIPSTONE);
             genSettings.addFeature(GenerationStep.Decoration.UNDERGROUND_DECORATION, CavePlacements.POINTED_DRIPSTONE);
             genSettings.build();
@@ -79,10 +80,10 @@ public interface ModBiomes {
             BiomeDefaultFeatures.addDefaultMushrooms(features);
 
             var spawns = new MobSpawnSettings.Builder();
-            spawns.addSpawn(MobCategory.CREATURE, 8, new MobSpawnSettings.SpawnerData(EntityType.RABBIT, 2, 3));
-            spawns.addSpawn(MobCategory.CREATURE, 6, new MobSpawnSettings.SpawnerData(EntityType.FOX, 1, 2));
-            spawns.addSpawn(MobCategory.CREATURE, 4, new MobSpawnSettings.SpawnerData(EntityType.WOLF, 2, 4));
-            spawns.addSpawn(MobCategory.CREATURE, 6, new MobSpawnSettings.SpawnerData(EntityType.SHEEP, 2, 4));
+            spawns.addSpawn(EntityTypes.RABBIT, 8, 2, 3);
+            spawns.addSpawn(EntityTypes.FOX, 6, 1, 2);
+            spawns.addSpawn(EntityTypes.WOLF, 4, 2, 4);
+            spawns.addSpawn(EntityTypes.SHEEP, 6, 2, 4);
             BiomeDefaultFeatures.commonSpawns(spawns);
 
             builder.temperature(0.25F).downfall(0.5F).hasPrecipitation(true);
@@ -107,8 +108,8 @@ public interface ModBiomes {
             var spawns = new MobSpawnSettings.Builder();
             BiomeDefaultFeatures.farmAnimals(spawns);
             BiomeDefaultFeatures.commonSpawns(spawns);
-            spawns.addSpawn(MobCategory.MONSTER, 1, new MobSpawnSettings.SpawnerData(EntityType.SLIME, 1, 1));
-            spawns.addSpawn(MobCategory.CREATURE, 10, new MobSpawnSettings.SpawnerData(EntityType.FROG, 2, 5));
+            spawns.addSpawn(EntityTypes.SLIME, 1, 1, 1);
+            spawns.addSpawn(EntityTypes.FROG, 10, 2, 5);
 
             builder.temperature(0.6F).downfall(0.9F).hasPrecipitation(true);
             effects(builder, 0x6E9A4A, 0x5E8A3A, 0x56766A, 0x1F2A22);
@@ -129,9 +130,9 @@ public interface ModBiomes {
             features.addFeature(GenerationStep.Decoration.VEGETAL_DECORATION, AquaticPlacements.SEAGRASS_SWAMP);
 
             var spawns = new MobSpawnSettings.Builder();
-            spawns.addSpawn(MobCategory.CREATURE, 6, new MobSpawnSettings.SpawnerData(EntityType.RABBIT, 2, 3));
-            spawns.addSpawn(MobCategory.CREATURE, 4, new MobSpawnSettings.SpawnerData(EntityType.FOX, 1, 2));
-            spawns.addSpawn(MobCategory.CREATURE, 6, new MobSpawnSettings.SpawnerData(EntityType.FROG, 2, 4));
+            spawns.addSpawn(EntityTypes.RABBIT, 6, 2, 3);
+            spawns.addSpawn(EntityTypes.FOX, 4, 1, 2);
+            spawns.addSpawn(EntityTypes.FROG, 6, 2, 4);
             BiomeDefaultFeatures.commonSpawns(spawns);
 
             builder.temperature(0.25F).downfall(0.8F).hasPrecipitation(true);
@@ -151,7 +152,7 @@ public interface ModBiomes {
 
             var spawns = new MobSpawnSettings.Builder();
             BiomeDefaultFeatures.plainsSpawns(spawns);
-            spawns.addSpawn(MobCategory.CREATURE, 6, new MobSpawnSettings.SpawnerData(EntityType.RABBIT, 2, 3));
+            spawns.addSpawn(EntityTypes.RABBIT, 6, 2, 3);
 
             builder.temperature(0.8F).downfall(0.2F).hasPrecipitation(true);
             effects(builder, 0xB9B26A, 0xA3A95C, 0x3F76E4, 0x050533);
@@ -194,8 +195,8 @@ public interface ModBiomes {
 
     /** The carvers, lakes, ores and springs every overworld biome has; a biome adds its own plants to these. */
     private static BiomeGenerationSettings.Builder features() {
-        var lookup = VanillaRegistries.createLookup();
-        var features = new BiomeGenerationSettings.Builder(lookup.lookupOrThrow(Registries.PLACED_FEATURE), lookup.lookupOrThrow(Registries.CONFIGURED_CARVER));
+        var lookup = VanillaRegistries.createWorldLookup();
+        var features = new BiomeGenerationSettings.Builder(lookup.lookupOrThrow(Registries.PLACED_FEATURE), lookup.lookupOrThrow(Registries.CARVER));
         BiomeDefaultFeatures.addDefaultCarversAndLakes(features);
         BiomeDefaultFeatures.addDefaultCrystalFormations(features);
         BiomeDefaultFeatures.addDefaultMonsterRoom(features);
@@ -208,9 +209,9 @@ public interface ModBiomes {
     }
 
     private static void effects(Biome.BiomeBuilder builder, int grass, int foliage, int water, int waterFog) {
-        builder.setAttribute(EnvironmentAttributes.FOG_COLOR, 0xC0D8FF);
-        builder.setAttribute(EnvironmentAttributes.SKY_COLOR, 0x78A7FF);
-        builder.setAttribute(EnvironmentAttributes.WATER_FOG_COLOR, waterFog);
+        builder.setAttribute(EnvironmentAttributes.FOG_COLOR, ARGB.vector3fFromRGB24(0xC0D8FF));
+        builder.setAttribute(EnvironmentAttributes.SKY_COLOR, ARGB.vector3fFromRGB24(0x78A7FF));
+        builder.setAttribute(EnvironmentAttributes.WATER_FOG_COLOR, ARGB.vector3fFromRGB24(waterFog));
         builder.specialEffects(new BiomeSpecialEffects.Builder()
                 .waterColor(water)
                 .grassColorOverride(grass)

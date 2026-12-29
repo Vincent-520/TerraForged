@@ -160,7 +160,7 @@ public class DataGen {
                 .hasPrecipitation(biome.hasPrecipitation())
                 .specialEffects(biome.getSpecialEffects())
                 .putAttributes(biome.getAttributes())
-                .mobSpawnSettings(biome.getMobSettings())
+                .mobSpawnSettings(net.minecraft.world.level.biome.MobSpawnSettings.EMPTY)
                 .generationSettings(BiomeGenerationSettings.EMPTY)
                 .build();
 

@@ -26,7 +26,6 @@ package com.terraforged.mod.registry.key;
 
 import com.terraforged.mod.CommonAPI;
 import com.terraforged.mod.TerraForged;
-import com.terraforged.mod.registry.lazy.LazyHolder;
 import com.terraforged.mod.registry.lazy.LazyValue;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
@@ -52,7 +51,7 @@ public class RegistryKey<T> extends LazyValue<ResourceKey<Registry<T>>> {
     public Holder<T> holder(String name, RegistryAccess access, Supplier<T> defaultSupplier) {
         var key = entryKey(name);
         if (access == null) {
-            return new LazyHolder<>(defaultSupplier.get(), key);
+            return Holder.direct(defaultSupplier.get());
         }
         return access.lookupOrThrow(get()).getOrThrow(key.get());
     }

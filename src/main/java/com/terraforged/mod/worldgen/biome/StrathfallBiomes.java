@@ -113,7 +113,7 @@ public interface StrathfallBiomes {
                 if (moisture > 0.85F) return choice < 0.5F ? Biomes.OLD_GROWTH_SPRUCE_TAIGA : Biomes.OLD_GROWTH_PINE_TAIGA;
                 return Biomes.TAIGA;
             case FOREST:
-                if (temperature < 9F) return choice < 0.75F ? Biomes.BIRCH_FOREST : Biomes.OLD_GROWTH_BIRCH_FOREST;
+                if (temperature < 9F) return choice < 0.55F ? Biomes.BIRCH_FOREST : choice < 0.78F ? Biomes.DAPPLED_FOREST : Biomes.OLD_GROWTH_BIRCH_FOREST;
                 if (moisture > 0.9F) return Biomes.DARK_FOREST;
                 if (choice < 0.62F) return Biomes.FOREST;
                 if (choice < 0.72F) return Biomes.FLOWER_FOREST;

@@ -38,7 +38,7 @@ import java.util.ArrayList;
 public class TagLoader {
     public static void bindTags(RegistryAccess access) {
         var sources = new ArrayList<PackResources>();
-        sources.add(new ServerPacksSource(new DirectoryValidator(path -> false)).getVanillaPack());
+        sources.add(new ServerPacksSource(new DirectoryValidator(path -> false)).getVanillaPack().fullResources());
         CommonAPI.get().collectDataPacks(sources::add);
 
         try (var resourceManager = new MultiPackResourceManager(PackType.SERVER_DATA, sources)) {

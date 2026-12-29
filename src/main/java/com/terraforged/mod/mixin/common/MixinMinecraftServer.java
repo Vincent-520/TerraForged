@@ -31,7 +31,7 @@ public class MixinMinecraftServer {
         int[] spawn = noise.spawn(Seeds.get(level.getSeed()));
         if (spawn == null) return;
 
-        int y = generator.getBaseHeight(spawn[0], spawn[1], Heightmap.Types.WORLD_SURFACE_WG, level, level.getChunkSource().randomState()) + 1;
+        int y = generator.getFirstFreeHeight(spawn[0], spawn[1], Heightmap.Types.WORLD_SURFACE_WG, level, level.getChunkSource().randomState()) + 1;
         data.setSpawn(LevelData.RespawnData.of(level.dimension(), new BlockPos(spawn[0], y, spawn[1]), 0.0F, 0.0F));
         ci.cancel();
     }

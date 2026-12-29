@@ -27,6 +27,7 @@ package com.terraforged.mod.mixin.common;
 import com.mojang.serialization.DynamicOps;
 import com.terraforged.mod.hooks.RegistryAccessUtil;
 import com.terraforged.mod.hooks.RegistryContext;
+import net.minecraft.core.HolderGetter;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.resources.RegistryOps;
@@ -42,31 +43,33 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public class MixinRegistryAccess implements RegistryContext {
     @Shadow
     @Final
-    private RegistryOps.RegistryInfoLookup lookupProvider;
+    private HolderGetter.Provider getterProvider;
 
     @Unique
     private RegistryAccess terraforged$registries;
 
     public RegistryAccess terraforged$getRegistries() {
         if (terraforged$registries != null) return terraforged$registries;
-        return lookupProvider instanceof RegistryContext context ? context.terraforged$getRegistries() : null;
+        return getterProvider instanceof RegistryContext context ? context.terraforged$getRegistries() : null;
     }
 
     public void terraforged$setRegistries(RegistryAccess access) {
         terraforged$registries = access;
     }
 
-    @Inject(method = "create(Lcom/mojang/serialization/DynamicOps;Lnet/minecraft/resources/RegistryOps$RegistryInfoLookup;)Lnet/minecraft/resources/RegistryOps;", at = @At("RETURN"))
-    private static <T> void captureContext(DynamicOps<T> ops, RegistryOps.RegistryInfoLookup lookup, CallbackInfoReturnable<RegistryOps<T>> cir) {
-        if (lookup instanceof RegistryContext context) {
-            ((RegistryContext) cir.getReturnValue()).terraforged$setRegistries(context.terraforged$getRegistries());
+    @Inject(method = "create(Lcom/mojang/serialization/DynamicOps;Lnet/minecraft/core/HolderGetter$Provider;)Lnet/minecraft/resources/RegistryOps;", at = @At("RETURN"))
+    private static <T> void captureAccess(DynamicOps<T> ops, HolderGetter.Provider provider, CallbackInfoReturnable<RegistryOps<T>> cir) {
+        RegistryAccess access = null;
+        if (provider instanceof RegistryContext context) {
+            access = context.terraforged$getRegistries();
+        } else if (provider instanceof RegistryAccess registries) {
+            access = registries;
+        } else if (provider instanceof HolderLookup.Provider lookupProvider) {
+            access = RegistryAccessUtil.fromLookups(lookupProvider.listRegistries());
         }
-    }
-    @Inject(method = "create(Lcom/mojang/serialization/DynamicOps;Lnet/minecraft/core/HolderLookup$Provider;)Lnet/minecraft/resources/RegistryOps;", at = @At("RETURN"))
-    private static <T> void captureAccess(DynamicOps<T> ops, HolderLookup.Provider provider, CallbackInfoReturnable<RegistryOps<T>> cir) {
-        var access = provider instanceof RegistryAccess registries ? registries : RegistryAccessUtil.fromLookups(provider.listRegistries());
         ((RegistryContext) cir.getReturnValue()).terraforged$setRegistries(access);
     }
+
     @Inject(method = "withParent(Lcom/mojang/serialization/DynamicOps;)Lnet/minecraft/resources/RegistryOps;", at = @At("RETURN"))
     private <T> void copyContext(DynamicOps<T> parent, CallbackInfoReturnable<RegistryOps<T>> cir) {
         ((RegistryContext) cir.getReturnValue()).terraforged$setRegistries(terraforged$getRegistries());

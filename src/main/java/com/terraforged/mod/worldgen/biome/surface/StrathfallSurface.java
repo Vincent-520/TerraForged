@@ -67,14 +67,14 @@ public final class StrathfallSurface {
         rock(Blocks.RED_SANDSTONE, Rock.SANDSTONE_RED);
         rock(Blocks.SMOOTH_SANDSTONE, Rock.SANDSTONE_WHITE);
         rock(Blocks.ANDESITE, Rock.SHALE);
-        rock(Blocks.RED_TERRACOTTA, Rock.CLAY_RED);
-        rock(Blocks.BROWN_TERRACOTTA, Rock.CLAY_BROWN);
+        rock(Blocks.DYED_TERRACOTTA.red(), Rock.CLAY_RED);
+        rock(Blocks.DYED_TERRACOTTA.brown(), Rock.CLAY_BROWN);
         rock(Blocks.TERRACOTTA, Rock.CLAY_SCARLET);
-        rock(Blocks.ORANGE_TERRACOTTA, Rock.CLAY_ORANGE);
-        rock(Blocks.YELLOW_TERRACOTTA, Rock.CLAY_YELLOW);
-        rock(Blocks.WHITE_TERRACOTTA, Rock.CLAY_WHITE);
-        rock(Blocks.LIGHT_GRAY_TERRACOTTA, Rock.CLAY_GREY);
-        rock(Blocks.PURPLE_TERRACOTTA, Rock.CLAY_PURPLE);
+        rock(Blocks.DYED_TERRACOTTA.orange(), Rock.CLAY_ORANGE);
+        rock(Blocks.DYED_TERRACOTTA.yellow(), Rock.CLAY_YELLOW);
+        rock(Blocks.DYED_TERRACOTTA.white(), Rock.CLAY_WHITE);
+        rock(Blocks.DYED_TERRACOTTA.lightGray(), Rock.CLAY_GREY);
+        rock(Blocks.DYED_TERRACOTTA.purple(), Rock.CLAY_PURPLE);
 
         System.arraycopy(ROCK, 0, COOL_ROCK, 0, ROCK.length);
         cool(Blocks.STONE, Rock.SANDSTONE, Rock.CLAY_YELLOW, Rock.CLAY_ORANGE);
@@ -172,9 +172,9 @@ public final class StrathfallSurface {
         if (brink < top + FALL_MIN) return;
 
         // As the game itself would leave them: water running off the river at the top, and falling below it.
-        var falling = Fluids.FLOWING_WATER.getFlowing(8, true).createLegacyBlock();
+        var falling = Fluids.WATER.getFlowing(8).createLegacyBlock();
         int steps = stepsFromRiver(seed, noise, x, z, brink);
-        var running = Fluids.FLOWING_WATER.getFlowing(8 - steps, false).createLegacyBlock();
+        var running = Fluids.WATER.getFlowing(8 - steps).createLegacyBlock();
         for (int y = top + 1; y <= brink; y++) {
             chunk.setBlockState(pos.set(dx, y, dz), y == brink ? running : falling);
         }

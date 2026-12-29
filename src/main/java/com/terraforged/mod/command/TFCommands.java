@@ -47,6 +47,8 @@ import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.server.permissions.PermissionCheck;
+import net.minecraft.server.permissions.Permissions;
 import net.minecraft.network.chat.contents.PlainTextContents.LiteralContents;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -61,7 +63,7 @@ public class TFCommands {
     }
 
     private static LiteralArgumentBuilder<CommandSourceStack> root(String name) {
-        return Commands.literal(name).requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS));
+        return Commands.literal(name).requires(Commands.hasPermission(new PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER)));
     }
 
     private static LiteralArgumentBuilder<CommandSourceStack> getLocateTerrainCommand() {

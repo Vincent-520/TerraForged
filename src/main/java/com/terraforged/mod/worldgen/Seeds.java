@@ -24,13 +24,12 @@
 
 package com.terraforged.mod.worldgen;
 
-import com.terraforged.mod.hooks.RandomStateSeed;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.levelgen.RandomState;
 
 public interface Seeds {
     static int get(RandomState state) {
-        return get(((RandomStateSeed) (Object) state).terraforged$getSeed());
+        return get(state.seed());
     }
 
     static int get(WorldGenLevel level) {

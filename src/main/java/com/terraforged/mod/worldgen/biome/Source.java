@@ -42,6 +42,8 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeSource;
 import net.minecraft.world.level.biome.Climate;
+import net.minecraft.world.level.biome.NoiseBiomeResolver;
+import net.minecraft.world.level.levelgen.RandomState;
 
 import java.util.Set;
 import java.util.function.Predicate;
@@ -49,7 +51,7 @@ import java.util.stream.Stream;
 
 public class Source extends BiomeSource {
     public static final MapCodec<Source> CODEC = WorldGenCodec.CODEC.xmap(access -> new Source(null, access), Source::getRegistries);
-    public static final Climate.Sampler NOOP_CLIMATE_SAMPLER = Climate.empty();
+    public static final Climate.Sampler NOOP_CLIMATE_SAMPLER = null;
 
     protected int seed;
     protected final INoiseGenerator noise;
@@ -106,15 +108,58 @@ public class Source extends BiomeSource {
     @Override
     public Pair<BlockPos, Holder<Biome>> findBiomeHorizontal(
             int x, int y, int z, int radius, int interval, Predicate<Holder<Biome>> predicate,
-            RandomSource random, boolean closest, Climate.Sampler sampler) {
-        if (noise instanceof StrathfallNoise strathfall && !strathfall.ready(seed, x, z)) return null;
+            RandomSource random, boolean closest, RandomState randomState) {
+        if (!(noise instanceof StrathfallNoise strathfall)) {
+            return super.findBiomeHorizontal(x, y, z, radius, interval, predicate, random, closest, randomState);
+        }
+        if (!strathfall.ready(seed, x, z)) return null;
 
-        return super.findBiomeHorizontal(x, y, z, radius, interval, predicate, random, closest, sampler);
+        // Only inspect points inside already-simulated regions so /locate biome and stronghold searches
+        // never trigger expensive synchronous simulation of faraway windows on the server thread.
+        int qx = x >> 2;
+        int qy = y >> 2;
+        int qz = z >> 2;
+        int qRadius = radius >> 2;
+        int qStep = Math.max(1, interval >> 2);
+        Pair<BlockPos, Holder<Biome>> found = null;
+        int matches = 0;
+
+        for (int r = closest ? 0 : qRadius; r <= qRadius; r += qStep) {
+            for (int dz = -r; dz <= r; dz += qStep) {
+                boolean zEdge = Math.abs(dz) == r;
+                for (int dx = -r; dx <= r; dx += qStep) {
+                    if (closest && !zEdge && Math.abs(dx) != r) continue;
+                    int sx = qx + dx;
+                    int sz = qz + dz;
+                    int blockX = (sx << 2) + 2;
+                    int blockZ = (sz << 2) + 2;
+                    if (!strathfall.ready(seed, blockX, blockZ)) continue;
+
+                    Holder<Biome> biome = getNoiseBiome(sx, qy, sz);
+                    if (!predicate.test(biome)) continue;
+
+                    if (found == null || random.nextInt(matches + 1) == 0) {
+                        found = Pair.of(new BlockPos(blockX, y, blockZ), biome);
+                        if (closest) return found;
+                    }
+                    matches++;
+                }
+            }
+        }
+        return found;
     }
 
     @Override
-    public Holder<Biome> getNoiseBiome(int x, int y, int z, Climate.Sampler sampler) {
+    public NoiseBiomeResolver createResolver(Climate.Sampler sampler) {
+        return (x, y, z) -> getNoiseBiome(x, y, z);
+    }
+
+    public Holder<Biome> getNoiseBiome(int x, int y, int z) {
         return cache.computeIfAbsent(seed, PosUtil.pack(x, z), this::compute);
+    }
+
+    public Holder<Biome> getNoiseBiome(int x, int y, int z, Climate.Sampler sampler) {
+        return getNoiseBiome(x, y, z);
     }
 
     public RegistryAccess getRegistries() {

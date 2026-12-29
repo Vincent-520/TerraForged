@@ -1,7 +1,7 @@
 plugins {
     id "base"
-    id "net.neoforged.moddev" version "2.0.151" apply false
-    id "net.fabricmc.fabric-loom-remap" version "1.14.10" apply false
+    id "net.neoforged.moddev" version "2.0.152" apply false
+    id "net.fabricmc.fabric-loom" version "1.20.2" apply false
 }
 
 tasks.register("buildNeoForge", Copy) {
@@ -10,7 +10,7 @@ tasks.register("buildNeoForge", Copy) {
 }
 
 tasks.register("buildFabric", Copy) {
-    from project(":Fabric").tasks.named("remapJar")
+    from project(":Fabric").tasks.named("jar")
     into layout.buildDirectory.dir("libs")
 }
 

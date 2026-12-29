@@ -34,6 +34,7 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.levelgen.GenerationStep;
 import net.minecraft.world.level.levelgen.WorldgenRandom;
+import net.minecraft.world.level.levelgen.placement.FeaturePlacer;
 import net.minecraft.world.level.levelgen.placement.PlacedFeature;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.Structure;
@@ -79,7 +80,7 @@ public class VanillaDecorator {
             random.setFeatureSeed(seed, structureIndex, stage);
 
             var structure = structures.get(structureIndex);
-            var starts = structureManager.startsForStructure(sectionPos, structure.value());
+            var starts = structureManager.startsForStructure(sectionPos.x(), sectionPos.z(), structure.value());
             for (int startIndex = 0; startIndex < starts.size(); startIndex++) {
                 var start = starts.get(startIndex);
                 start.placeInChunk(level, structureManager, generator, random, getWritableArea(chunk), chunkPos);
@@ -96,6 +97,7 @@ public class VanillaDecorator {
                                       WorldgenRandom random,
                                       HolderSet<PlacedFeature> features) {
 
+        var placer = new FeaturePlacer(level, generator);
         for (int i = 0; i < features.size(); i++) {
             random.setFeatureSeed(seed, offset + i, stage);
 
@@ -103,7 +105,7 @@ public class VanillaDecorator {
             // No magma blocks anywhere: the game's own patches of them under water turn up on every river bed.
             if (holder.unwrapKey().map(key -> key.identifier().getPath().equals("underwater_magma")).orElse(false)) continue;
 
-            holder.value().placeWithBiomeCheck(level, generator, random, origin);
+            placer.placeWithBiomeCheck(holder.value(), random, origin);
         }
     }
 

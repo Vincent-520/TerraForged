@@ -209,13 +209,13 @@ final class FarFlora {
 
         /** The trees grown in a chunk for the plan it lies in, or null where that plan has not been made lately. */
         ChunkTrees trees(int chunkX, int chunkZ) {
-            return grown.get(ChunkPos.asLong(chunkX, chunkZ));
+            return grown.get(ChunkPos.pack(chunkX, chunkZ));
         }
 
         void keep(int chunkX, int chunkZ, ChunkTrees trees) {
             // Plans are made outward from the player, so those kept longest are the least likely to be asked for.
             if (grown.size() >= KEPT) grown.clear();
-            grown.put(ChunkPos.asLong(chunkX, chunkZ), trees);
+            grown.put(ChunkPos.pack(chunkX, chunkZ), trees);
         }
 
         FarFlora of(Holder<Biome> biome, int ground) {
@@ -335,11 +335,15 @@ final class FarFlora {
                 random.setSeed(7919L * i + 3L);
                 // Far apart, since some features come and go over hundreds of blocks.
                 var origin = new BlockPos(i * 1808, patch.getMinY(), i * 1264 - 9040);
-                Stream<BlockPos> stream = Stream.of(origin);
+                List<BlockPos> current = List.of(origin);
                 for (var modifier : feature.placement()) {
-                    stream = stream.flatMap(pos -> modifier.getPositions(context, random, pos));
+                    var next = new ArrayList<BlockPos>();
+                    for (var pos : current) {
+                        modifier.modify(context, random, pos, next::add);
+                    }
+                    current = next;
                 }
-                total += stream.count();
+                total += current.size();
             }
             return total / (float) COUNTED;
         }

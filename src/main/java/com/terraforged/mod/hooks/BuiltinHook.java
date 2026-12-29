@@ -28,6 +28,7 @@ import com.terraforged.mod.CommonAPI;
 import com.terraforged.mod.registry.DataRegistry;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.RegistryDataLoader;
+import net.minecraft.resources.RegistryValidator;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -46,6 +47,6 @@ public class BuiltinHook {
     }
 
     private static <T> RegistryDataLoader.RegistryData<T> data(DataRegistry<T> registry) {
-        return new RegistryDataLoader.RegistryData<>(registry.key().get(), registry.codec(), false);
+        return new RegistryDataLoader.RegistryData<>(registry.key().get(), registry.codec(), RegistryValidator.none());
     }
 }

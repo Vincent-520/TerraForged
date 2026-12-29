@@ -35,12 +35,11 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public class BiomeVegetationManager {
     private final RegistryAccess access;
-    private final VegetationConfig[] configs;
+    private volatile VegetationConfig[] configs;
     private final Map<Holder<Biome>, BiomeVegetation> vegetation = new ConcurrentHashMap<>();
 
     public BiomeVegetationManager(RegistryAccess access) {
         this.access = access;
-        this.configs = TerraForged.VEGETATIONS.entries(access, VegetationConfig[]::new);
     }
 
     public BiomeVegetation getVegetation(Holder<Biome> biome) {
@@ -51,7 +50,17 @@ public class BiomeVegetationManager {
      * Note: Must be lazily computed because tags load after world-gen
      */
     private BiomeVegetation compute(Holder<Biome> biome) {
-        var config = getConfig(biome, configs);
+        var loaded = configs;
+        if (loaded == null) {
+            synchronized (this) {
+                loaded = configs;
+                if (loaded == null) {
+                    loaded = TerraForged.VEGETATIONS.entries(access, VegetationConfig[]::new);
+                    configs = loaded;
+                }
+            }
+        }
+        var config = getConfig(biome, loaded);
         var features = VegetationFeatures.create(biome.value(), access, config);
         return new BiomeVegetation(config, features);
     }

@@ -36,6 +36,9 @@ import net.minecraft.core.registries.Registries;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import net.minecraft.server.packs.PackResources;
 import net.minecraft.server.packs.PackLocationInfo;
+import net.minecraft.server.packs.PackSelectionConfig;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.repository.Pack;
 import net.minecraft.server.packs.repository.PackSource;
 import net.minecraft.network.chat.Component;
 import java.util.Optional;
@@ -96,10 +99,19 @@ public class TFMain extends TerraForged implements CommonAPI {
 
     @Override
     public void collectDataPacks(Consumer<PackResources> consumer) {
+        var config = new PackSelectionConfig(false, Pack.Position.TOP, false);
         for (var file : ModList.get().getModFiles()) {
             var name = file.getFile().getFileName();
             var location = new PackLocationInfo(name, Component.literal(name), PackSource.DEFAULT, Optional.empty());
-            consumer.accept(ResourcePackLoader.createPackForMod(file).openPrimary(location));
+            var supplier = ResourcePackLoader.createPackForMod(file);
+            try {
+                var pack = ResourcePackLoader.readWithOptionalMeta(location, supplier, PackType.SERVER_DATA, config);
+                if (pack != null) {
+                    pack.open().forEach(consumer);
+                }
+            } catch (IOException e) {
+                LOG.warn("Could not open data pack for mod {}", name, e);
+            }
         }
     }
 

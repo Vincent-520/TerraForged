@@ -202,7 +202,7 @@ public class Surface {
     }
 
     protected static boolean sameChunk(BlockPos pos, ChunkPos chunk) {
-        return pos.getX() >> 4 == chunk.x && pos.getZ() >> 4 == chunk.z;
+        return pos.getX() >> 4 == chunk.x() && pos.getZ() >> 4 == chunk.z();
     }
 
     protected static BlockState findSolid(BlockPos.MutableBlockPos pos, ChunkAccess chunk) {

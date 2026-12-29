@@ -48,11 +48,11 @@ public class TerrainCache {
     }
 
     protected CacheKey allocPos(int seed, ChunkPos pos) {
-        return new CacheKey().set(seed, pos.x, pos.z);
+        return new CacheKey().set(seed, pos.x(), pos.z());
     }
 
     protected CacheKey lookupPos(int seed, ChunkPos pos) {
-        return localKey.get().set(seed, pos.x, pos.z);
+        return localKey.get().set(seed, pos.x(), pos.z());
     }
 
     public void drop(int seed, ChunkPos pos) {

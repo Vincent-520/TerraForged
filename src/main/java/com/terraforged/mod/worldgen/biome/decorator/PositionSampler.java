@@ -38,6 +38,7 @@ import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.placement.FeaturePlacer;
 import net.minecraft.world.level.levelgen.WorldgenRandom;
 
 import java.util.concurrent.CompletableFuture;
@@ -117,7 +118,7 @@ public class PositionSampler {
 
         for (var other : vegetation.features.other()) {
             random.setFeatureSeed(seed, offset, VegetationFeatures.STAGE);
-            other.placeWithBiomeCheck(level, generator, random, origin);
+            new FeaturePlacer(level, generator).placeWithBiomeCheck(other, random, origin);
             offset++;
         }
     }
@@ -182,7 +183,7 @@ public class PositionSampler {
     private static int placeAt(long seed, int offset, int x, int z, SamplerContext context) {
         int chunkX = x >> 4;
         int chunkZ = z >> 4;
-        if (chunkX != context.chunk.getPos().x || chunkZ != context.chunk.getPos().z) return offset;
+        if (chunkX != context.chunk.getPos().x() || chunkZ != context.chunk.getPos().z()) return offset;
 
         int nextOffset = offset + context.features.trees().length + context.features.grass().length;
         int y = context.chunk.getHeight(Heightmap.Types.OCEAN_FLOOR_WG, x, z);
@@ -190,17 +191,18 @@ public class PositionSampler {
 
         context.pos.set(x, y, z);
 
+        var placer = new FeaturePlacer(context.region, context.generator);
         for (var feature : context.features.trees()) {
             context.random.setFeatureSeed(seed, offset, VegetationFeatures.STAGE);
 
-            feature.placeWithBiomeCheck(context.region, context.generator, context.random, context.pos);
+            placer.placeWithBiomeCheck(feature, context.random, context.pos);
             offset++;
         }
 
         for (var feature : context.features.grass()) {
             context.random.setFeatureSeed(seed, offset, VegetationFeatures.STAGE);
 
-            feature.placeWithBiomeCheck(context.region, context.generator, context.random, context.pos);
+            placer.placeWithBiomeCheck(feature, context.random, context.pos);
             offset++;
         }
 
@@ -223,10 +225,11 @@ public class PositionSampler {
         float noise = (1 - context.vegetation.density()) * MathUtil.rand(hash);
         if (viability < noise) return nextOffset;
 
+        var placer = new FeaturePlacer(context.region, context.generator);
         for (var feature : context.features.trees()) {
             context.random.setFeatureSeed(seed, offset, VegetationFeatures.STAGE);
 
-            feature.placeWithBiomeCheck(context.region, context.generator, context.random, context.pos);
+            placer.placeWithBiomeCheck(feature, context.random, context.pos);
             offset++;
         }
 
@@ -246,10 +249,11 @@ public class PositionSampler {
 
         passes = Math.max(2, passes);
 
+        var placer = new FeaturePlacer(region, generator);
         for (int i = 0; i < passes; i++) {
             for (var feature : context.features.grass()) {
                 random.setFeatureSeed(seed, offset + i, VegetationFeatures.STAGE);
-                feature.placeWithBiomeCheck(region, generator, random, pos);
+                placer.placeWithBiomeCheck(feature, random, pos);
                 offset++;
             }
         }
@@ -260,7 +264,7 @@ public class PositionSampler {
     private static boolean isFeatureChunk(int x, int z, SamplerContext context) {
         int chunkX = x >> 4;
         int chunkZ = z >> 4;
-        return chunkX == context.chunk.getPos().x && chunkZ == context.chunk.getPos().z;
+        return chunkX == context.chunk.getPos().x() && chunkZ == context.chunk.getPos().z();
     }
 
     public interface Sampler<T> {

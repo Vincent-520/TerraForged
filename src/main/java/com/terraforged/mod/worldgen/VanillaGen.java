@@ -31,7 +31,6 @@ import net.minecraft.world.level.biome.BiomeSource;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.levelgen.*;
-import net.minecraft.world.level.levelgen.carver.CarvingContext;
 import net.minecraft.world.level.levelgen.structure.StructureSet;
 import net.minecraft.world.level.levelgen.synth.NormalNoise;
 
@@ -39,25 +38,21 @@ public class VanillaGen {
     protected final Registry<StructureSet> structureSets;
     protected final NoiseBasedChunkGenerator vanillaGenerator;
     protected final Holder<NoiseGeneratorSettings> settings;
-    protected final Registry<NormalNoise.NoiseParameters> parameters;
+    protected final Registry<NormalNoise> parameters;
 
-    protected final int lavaLevel;
-    protected final Aquifer.FluidStatus fluidStatus1;
-    protected final Aquifer.FluidStatus fluidStatus2;
-    protected final Aquifer.FluidPicker globalFluidPicker;
+    protected int lavaLevel;
+    protected Aquifer.FluidStatus fluidStatus1;
+    protected Aquifer.FluidStatus fluidStatus2;
+    protected volatile Aquifer.FluidPicker globalFluidPicker;
 
     public VanillaGen(BiomeSource biomeSource, VanillaGen other) {
         this(biomeSource, other.settings, other.parameters, other.structureSets);
     }
 
-    public VanillaGen(BiomeSource biomeSource, Holder<NoiseGeneratorSettings> settings, Registry<NormalNoise.NoiseParameters> parameters, Registry<StructureSet> structures) {
+    public VanillaGen(BiomeSource biomeSource, Holder<NoiseGeneratorSettings> settings, Registry<NormalNoise> parameters, Registry<StructureSet> structures) {
         this.settings = settings;
         this.parameters = parameters;
         this.structureSets = structures;
-        this.lavaLevel = Math.min(-54, settings.value().seaLevel());
-        this.fluidStatus1 = new Aquifer.FluidStatus(-54, Blocks.LAVA.defaultBlockState());
-        this.fluidStatus2 = new Aquifer.FluidStatus(settings.value().seaLevel(), settings.value().defaultFluid());
-        this.globalFluidPicker = (x, y, z) -> y < lavaLevel ? fluidStatus1 : fluidStatus2;
         this.vanillaGenerator = new NoiseBasedChunkGenerator(biomeSource, settings);
     }
 
@@ -70,10 +65,21 @@ public class VanillaGen {
     }
 
     public Aquifer.FluidPicker getGlobalFluidPicker() {
-        return globalFluidPicker;
-    }
-
-    public CarvingContext createCarvingContext(WorldGenRegion region, ChunkAccess chunk, NoiseChunk noiseChunk, RandomState state) {
-        return new CarvingContext(vanillaGenerator, region.registryAccess(), chunk.getHeightAccessorForGeneration(), noiseChunk, state, null);
+        var picker = globalFluidPicker;
+        if (picker == null) {
+            synchronized (this) {
+                picker = globalFluidPicker;
+                if (picker == null) {
+                    var value = settings.value();
+                    int seaLevel = value.seaLevel();
+                    this.lavaLevel = Math.min(-54, seaLevel);
+                    this.fluidStatus1 = new Aquifer.FluidStatus(-54, Blocks.LAVA.defaultBlockState());
+                    this.fluidStatus2 = new Aquifer.FluidStatus(seaLevel, value.defaultFluid());
+                    picker = (x, y, z) -> y < lavaLevel ? fluidStatus1 : fluidStatus2;
+                    this.globalFluidPicker = picker;
+                }
+            }
+        }
+        return picker;
     }
 }

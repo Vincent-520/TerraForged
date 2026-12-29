@@ -47,12 +47,13 @@ public class FeatureDecorator {
     public static final GenerationStep.Decoration[] STAGES = GenerationStep.Decoration.values();
     private static final int MAX_DECORATION_STAGE = GenerationStep.Decoration.TOP_LAYER_MODIFICATION.ordinal();
 
+    private final RegistryAccess access;
     private final BiomeVegetationManager vegetation;
-    private final Map<GenerationStep.Decoration, List<Holder<Structure>>> structures;
+    private volatile Map<GenerationStep.Decoration, List<Holder<Structure>>> structures;
 
     public FeatureDecorator(RegistryAccess access) {
+        this.access = access;
         this.vegetation = new BiomeVegetationManager(access);
-        this.structures = VanillaDecorator.buildStructureMap(access);
     }
 
     public BiomeVegetationManager getVegetationManager() {
@@ -60,7 +61,17 @@ public class FeatureDecorator {
     }
 
     public List<Holder<Structure>> getStageStructures(int stage) {
-        return structures.get(STAGES[stage]);
+        var map = structures;
+        if (map == null) {
+            synchronized (this) {
+                map = structures;
+                if (map == null) {
+                    map = VanillaDecorator.buildStructureMap(access);
+                    structures = map;
+                }
+            }
+        }
+        return map.get(STAGES[stage]);
     }
 
     public HolderSet<PlacedFeature> getStageFeatures(int stage, Biome biome) {
